@@ -57,6 +57,16 @@ class ConditionReportScreen extends StatefulWidget {
   State<ConditionReportScreen> createState() => _ConditionReportScreenState();
 }
 
+class DrawingLine{
+  final List<Offset> points;
+  final Color color;
+
+  DrawingLine({
+    required this.points,
+    required this.color,
+  });
+}
+
 class _ConditionReportScreenState extends State<ConditionReportScreen> {
   late final _artistController = TextEditingController(text: widget.artist);
   late final _titleController = TextEditingController(text: widget.title);
@@ -105,6 +115,34 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
       }
     }
   }
+
+  Widget _colorButton(Color color){
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _selectedColor = color;
+        });
+      },
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: Colors.white,
+            width: 2,
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<DrawingLine> _lines = [];
+  Color _selectedColor = AppColors.orange;
+  List<Offset> _currentPoints = [];
+
+
 
   Future<void> _saveReport() async {
     if (_condition == null) {
@@ -228,10 +266,85 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
             const SizedBox(height: 16),
 
             if (_imageFile != null) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: Image.file(_imageFile!, height: 250, fit: BoxFit.cover),
+              // Color Toolbar
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _colorButton(Colors.red),
+                  _colorButton(Colors.green),
+                  _colorButton(Colors.yellow),
+                  _colorButton(Colors.blue),
+
+                  IconButton(
+                    icon: const Icon(Icons.undo),
+                    onPressed: (){
+                      setState(() {
+                        if (_lines.isNotEmpty) {
+                          _lines.removeLast();
+                        }
+                      });
+                    },
+                  ),
+
+                  IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: () {
+                      setState(() {
+                        _lines.clear();
+                      });
+                    },
+                  ),
+                ],
               ),
+
+              const SizedBox(height: 16),
+
+              SizedBox(
+                height: 350,
+                child: GestureDetector(
+                  onPanStart: (details) {
+                    _currentPoints = [details.localPosition];
+                  },
+
+                  onPanUpdate: (details) {
+                    setState(() {
+                      _currentPoints.add(details.localPosition);
+                    });
+                  },
+
+                  onPanEnd: (_) {
+                    setState(() {
+                      _lines.add(
+                        DrawingLine(
+                          points: List.from(_currentPoints),
+                          color: _selectedColor,
+                        ),
+                      );
+
+                      _currentPoints = [];
+                    });
+                  },
+
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: Image.file(
+                          _imageFile!,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+
+                      CustomPaint(
+                        painter: DrawingPainter(_lines),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
               const SizedBox(height: 20),
             ],
 
@@ -246,5 +359,34 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
         ),
       ),
     );
+  }
+}
+
+class DrawingPainter extends CustomPainter {
+  final List<DrawingLine> lines;
+
+  DrawingPainter(this.lines);
+
+  @override
+  void paint(Canvas canvas, Size size){
+    for (final line in lines) {
+      final paint = Paint()
+      ..color = line.color
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+
+      for (int i = 0; i < line.points.length - 1; i++){
+        canvas.drawLine(
+          line.points[i],
+          line.points[i + 1],
+          paint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) {
+    return true;
   }
 }
