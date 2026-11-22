@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -8,6 +9,7 @@ import '../../reports/condition_report.dart';
 import '../../reports/report_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/primary_button.dart';
+import 'dart:ui' as ui;
 
 class ConditionReportScreen extends StatefulWidget {
   const ConditionReportScreen({
@@ -141,8 +143,64 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
   List<DrawingLine> _lines = [];
   Color _selectedColor = AppColors.orange;
   List<Offset> _currentPoints = [];
+  Size _displayImageSize = Size.zero;
 
+  Future<Uint8List?> _buildAnnotatedImage() async {
+    if (_imageFile == null) return null;
 
+    final bytes = await _imageFile!.readAsBytes();
+    final codec = await ui.instantiateImageCodec(bytes);
+    final frame = await codec.getNextFrame();
+    final ui.Image originalImage = frame.image;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    
+    //Draw Photo
+    canvas.drawImage(
+      originalImage,
+      Offset.zero,
+      Paint(),
+    );
+
+    final scaleX =
+    originalImage.width / _displayImageSize.width;
+
+    final scaleY = 
+    originalImage.height / _displayImageSize.height;
+    //Draw Markups
+    for (final line in _lines) {
+      final paint = Paint()
+      ..color = line.color
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round;
+
+      for (int i = 0; i < line.points.length - 1; i++) {
+        canvas.drawLine(
+          Offset(
+            line.points[i].dx * scaleX,
+            line.points[i].dy * scaleY,
+          ),
+           Offset(
+            line.points[i + 1].dx * scaleX,
+            line.points[i + 1].dy * scaleY,
+          ),
+          paint,
+        );
+      }
+    }
+
+    final picture = recorder.endRecording();
+    final annotatedImage = await picture.toImage(
+      originalImage.width,
+      originalImage.height,
+    );
+
+    final byteData = await annotatedImage.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+
+    return byteData?.buffer.asUint8List();
+  }
 
   Future<void> _saveReport() async {
     if (_condition == null) {
@@ -154,7 +212,20 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
 
     setState(() => _isSaving = true);
     try {
-      final photo = await _imageFile?.readAsBytes();
+      final photo = await _buildAnnotatedImage();
+      if (!mounted) return;
+
+      /*Testing For Markup Saving
+      showDialog(
+        context: context,
+        builder: (_) => AlertDialog(
+          content: photo != null
+              ? Image.memory(photo)
+              : const Text('Photo is null'),
+        ),
+      );
+      return;*/
+
       final report = ConditionReport(
         artist: _artistController.text.trim(),
         title: _titleController.text.trim(),
@@ -298,53 +369,69 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
               ),
 
               const SizedBox(height: 16),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  _displayImageSize = Size(
+                    constraints.maxWidth,
+                    350,
+                  );
+                    return SizedBox(
+                    height: 350,
+                    child: GestureDetector(
+                      onPanStart: (details) {
+                        _currentPoints = [details.localPosition];
+                      },
 
-              SizedBox(
-                height: 350,
-                child: GestureDetector(
-                  onPanStart: (details) {
-                    _currentPoints = [details.localPosition];
-                  },
+                      onPanUpdate: (details) {
+                        setState(() {
+                          _currentPoints.add(details.localPosition);
+                        });
+                      },
 
-                  onPanUpdate: (details) {
-                    setState(() {
-                      _currentPoints.add(details.localPosition);
-                    });
-                  },
+                      onPanEnd: (_) {
+                        setState(() {
+                          _lines.add(
+                            DrawingLine(
+                              points: List.from(_currentPoints),
+                              color: _selectedColor,
+                            ),
+                          );
 
-                  onPanEnd: (_) {
-                    setState(() {
-                      _lines.add(
-                        DrawingLine(
-                          points: List.from(_currentPoints),
-                          color: _selectedColor,
-                        ),
-                      );
+                          _currentPoints = [];
+                        });
+                      },
 
-                      _currentPoints = [];
-                    });
-                  },
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
 
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(4),
+                            child: Image.file(
+                              _imageFile!,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
 
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: Image.file(
-                          _imageFile!,
-                          fit: BoxFit.contain,
-                        ),
+                          CustomPaint(
+                            painter: DrawingPainter(
+                              [
+                                ..._lines,
+                                if (_currentPoints.isNotEmpty)
+                                DrawingLine(
+                                  points: _currentPoints,
+                                  color: _selectedColor,
+                                ),
+                              ],
+                            ),
+                          ),  
+                        ],
                       ),
-
-                      CustomPaint(
-                        painter: DrawingPainter(_lines),
-                      ),
-                    ],
-                  ),
-                ),
+                    ),
+                  );
+                },
+                 
               ),
-
               const SizedBox(height: 20),
             ],
 
@@ -389,4 +476,6 @@ class DrawingPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) {
     return true;
   }
+
+
 }
