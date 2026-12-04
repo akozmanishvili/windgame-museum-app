@@ -118,13 +118,9 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
     }
   }
 
-  Widget _colorButton(Color color){
+  Widget _colorButton(Color color, VoidCallback onTap){
     return GestureDetector(
-      onTap: () {
-        setState(() {
-          _selectedColor = color;
-        });
-      },
+      onTap: onTap,
       child: Container(
         width: 32,
         height: 32,
@@ -161,6 +157,8 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
       Offset.zero,
       Paint(),
     );
+
+    
 
     final scaleX =
     originalImage.width / _displayImageSize.width;
@@ -200,6 +198,162 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
     );
 
     return byteData?.buffer.asUint8List();
+  }
+  
+  //Pop-up for Mark-up editing
+  Future<void> _openMarkupEditor() async {
+    if (_imageFile == null) return;
+
+    await showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, dialogSetState){
+            return Dialog(
+              insetPadding: const EdgeInsets.all(8),
+              child: SizedBox(
+                width: double.maxFinite,
+                height: MediaQuery.of(context).size.height * .8,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+
+                      // Toolbar
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: [
+                          _colorButton(
+                            Colors.red,
+                            () => dialogSetState(() {
+                              _selectedColor = Colors.red;
+                            }),
+                          ),
+                           _colorButton(
+                            Colors.green,
+                            () => dialogSetState(() {
+                              _selectedColor = Colors.green;
+                            }),
+                          ),
+                           _colorButton(
+                            Colors.yellow,
+                            () => dialogSetState(() {
+                              _selectedColor = Colors.yellow;
+                            }),
+                          ),
+                           _colorButton(
+                            Colors.blue,
+                            () => dialogSetState(() {
+                              _selectedColor = Colors.blue;
+                            }),
+                          ),
+
+                          IconButton(
+                            icon: const Icon(Icons.undo),
+                            onPressed: () {
+                              dialogSetState(() {
+                                if (_lines.isNotEmpty) {
+                                  _lines.removeLast();
+                                }
+                              });
+                            },
+                          ),
+
+                          IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              dialogSetState(() {
+                                _lines.clear();
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      SizedBox(
+                        height: 500,
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+
+                            _displayImageSize = Size(
+                              constraints.maxWidth,
+                              constraints.maxHeight,
+                            );
+
+                            return GestureDetector(
+                              onPanStart: (details) {
+                                _currentPoints = [details.localPosition];
+                              },
+
+                              onPanUpdate: (details) {
+                                dialogSetState(() {
+                                  _currentPoints.add(
+                                    details.localPosition,
+                                  );
+                                });
+                              },
+
+                              onPanEnd: (_) {
+                                dialogSetState(() {
+                                  _lines.add(
+                                    DrawingLine(
+                                      points: List.from(_currentPoints),
+                                      color: _selectedColor,
+                                    ),
+                                  );
+
+                                  _currentPoints = [];
+                                });
+                              },
+
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+
+                                  Image.file(
+                                    _imageFile!,
+                                    fit: BoxFit.contain,
+                                  ),
+
+                                  CustomPaint(
+                                    painter: DrawingPainter(
+                                      [
+                                        ..._lines,
+
+                                        if (_currentPoints.isNotEmpty)
+                                          DrawingLine(
+                                            points: _currentPoints,
+                                            color: _selectedColor,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      FilledButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                        },
+                        child: const Text('DONE'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _saveReport() async {
@@ -337,101 +491,33 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
             const SizedBox(height: 16),
 
             if (_imageFile != null) ...[
-              // Color Toolbar
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _colorButton(Colors.red),
-                  _colorButton(Colors.green),
-                  _colorButton(Colors.yellow),
-                  _colorButton(Colors.blue),
+              // Edit Button
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Image.file(
+                      _imageFile!,
+                      height: 180,
+                      fit: BoxFit.cover,
+                    ),
 
-                  IconButton(
-                    icon: const Icon(Icons.undo),
-                    onPressed: (){
-                      setState(() {
-                        if (_lines.isNotEmpty) {
-                          _lines.removeLast();
-                        }
-                      });
-                    },
-                  ),
-
-                  IconButton(
-                    icon: const Icon(Icons.clear),
-                    onPressed: () {
-                      setState(() {
-                        _lines.clear();
-                      });
-                    },
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 16),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  _displayImageSize = Size(
-                    constraints.maxWidth,
-                    350,
-                  );
-                    return SizedBox(
-                    height: 350,
-                    child: GestureDetector(
-                      onPanStart: (details) {
-                        _currentPoints = [details.localPosition];
-                      },
-
-                      onPanUpdate: (details) {
-                        setState(() {
-                          _currentPoints.add(details.localPosition);
-                        });
-                      },
-
-                      onPanEnd: (_) {
-                        setState(() {
-                          _lines.add(
-                            DrawingLine(
-                              points: List.from(_currentPoints),
-                              color: _selectedColor,
-                            ),
-                          );
-
-                          _currentPoints = [];
-                        });
-                      },
-
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: Image.file(
-                              _imageFile!,
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-
-                          CustomPaint(
-                            painter: DrawingPainter(
-                              [
-                                ..._lines,
-                                if (_currentPoints.isNotEmpty)
-                                DrawingLine(
-                                  points: _currentPoints,
-                                  color: _selectedColor,
-                                ),
-                              ],
-                            ),
-                          ),  
-                        ],
+                    Container(
+                      color: Colors.black45,
+                      child: const Text(
+                        'EDIT PICTURE'
                       ),
                     ),
-                  );
-                },
-                 
-              ),
+                  ],
+                ),
+
+                const SizedBox(height: 12),
+
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.edit),
+                  label: const Text('EDIT MARKUPS'),
+                  onPressed: _openMarkupEditor,
+                ),
+
               const SizedBox(height: 20),
             ],
 
