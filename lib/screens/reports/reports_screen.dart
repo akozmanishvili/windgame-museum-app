@@ -36,6 +36,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       .watchReports();
 
   bool _onlyMine = false;
+  String? _condition;
 
   Future<void> _logOut() async {
     Navigator.of(context).popUntil((route) => route.isFirst);
@@ -126,6 +127,28 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Condition',
+                    style: textTheme.bodySmall?.copyWith(color: AppColors.mutedText),
+                  ),
+                  const SizedBox(height: 4),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final c in ConditionReportScreen.conditions)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(c),
+                              selected: _condition == c,
+                              onSelected: (s) => setState(() => _condition = s ? c : null),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -153,20 +176,39 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         .where((r) => r.createdByUid == widget.user.uid)
                         .toList();
                   }
+                  final condition = _condition;
+                  if (condition != null) {
+                    reports = reports.where((r) => r.condition == condition).toList();
+                  }
 
                   if (reports.isEmpty) {
+                    final hasFilter = _onlyMine || _condition != null;
                     return Center(
                       child: Padding(
                         padding: const EdgeInsets.all(32),
-                        child: Text(
-                          _onlyMine
-                              ? "You haven't made any reports yet."
-                              : 'No reports yet. Tap NEW REPORT to make '
-                                    'the first one.',
-                          textAlign: TextAlign.center,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.mutedText,
-                          ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              hasFilter
+                                  ? 'No reports match your filters.'
+                                  : 'No reports yet. Tap NEW REPORT to make the first one.',
+                              textAlign: TextAlign.center,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: AppColors.mutedText,
+                              ),
+                            ),
+                            if (hasFilter) ...[
+                              const SizedBox(height: 12),
+                              TextButton(
+                                onPressed: () => setState(() {
+                                  _onlyMine = false;
+                                  _condition = null;
+                                }),
+                                child: const Text('Clear filters'),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     );
