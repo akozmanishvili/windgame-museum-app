@@ -166,8 +166,24 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
   Size _displayImageSize = Size.zero;
   int _selectedImageIndex = 0;
 
+  Future<List<Uint8List>> _buildAllAnnotatedImages() async {
+    List<Uint8List> photos = [];
+
+    for (int i = 0; i < _images.length; i++) {
+      _selectedImageIndex = i;
+
+      final photo = await _buildAnnotatedImage();
+
+      if (photo != null) {
+        photos.add(photo);
+      }
+    }
+
+    return photos;
+  }
+
   Future<Uint8List?> _buildAnnotatedImage() async {
-    if (_images.isNotEmpty) return null;
+    if (_images.isEmpty) return null;
 
     final bytes = await _images[_selectedImageIndex].readAsBytes();
     if (_allLines[_selectedImageIndex].isEmpty || _displayImageSize.isEmpty) return bytes;
@@ -241,7 +257,7 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
   //Pop-up for Mark-up editing
   Future<void> _openMarkupEditor(int index) async {
     _selectedImageIndex = index;
-    if (_images.isNotEmpty) return;
+    if (_images.isEmpty) return;
 
     await showDialog(
       context: context,
@@ -405,7 +421,7 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
 
     setState(() => _isSaving = true);
     try {
-      final photo = await _buildAnnotatedImage();
+      final photos = await _buildAllAnnotatedImages();
       if (!mounted) return;
 
       /*Testing For Markup Saving
@@ -430,9 +446,9 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
         createdByUid: widget.user.uid,
         createdByName: widget.user.greetingName,
         createdByEmail: widget.user.email,
-        hasPhoto: photo != null,
+        hasPhoto: photos.isNotEmpty,
       );
-      await widget.reportRepository.saveReport(report, photos: photo != null ? [photo] : null);
+      await widget.reportRepository.saveReport(report, photos: photos);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context)

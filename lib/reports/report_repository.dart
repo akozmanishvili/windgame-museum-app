@@ -7,7 +7,7 @@ abstract class ReportRepository {
 
   Future<String> saveReport(ConditionReport report, {List<Uint8List>? photos});
 
-  Future<Uint8List?> loadPhoto(String reportId);
+  Future<List<Uint8List>> loadPhotos(String reportId);
 
   Future<void> updateReport(ConditionReport report);
 

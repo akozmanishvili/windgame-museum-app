@@ -59,7 +59,7 @@ class FirestoreReportRepository implements ReportRepository {
           _photos.doc('${reportDoc.id}_$i'),
           {
             'photo' : Blob(photos[i]),
-            'reportID': reportDoc.id,
+            'reportId': reportDoc.id,
             'index': i,
             'createdByUid': report.createdByUid,
           },
@@ -76,11 +76,24 @@ class FirestoreReportRepository implements ReportRepository {
   }
 
   @override
-  Future<Uint8List?> loadPhoto(String reportId) async {
+  Future<List<Uint8List>> loadPhotos(String reportId) async {
     try {
-      final snapshot = await _photos.doc(reportId).get();
-      final photo = snapshot.data()?['photo'];
-      return photo is Blob ? photo.bytes : null;
+      final snapshot = await _photos.get();
+      final photos = <Uint8List>[];
+
+      for (final doc in snapshot.docs){
+        final data = doc.data();
+
+        if (data['reportId'] == reportId){
+          final photo = data['photo'];
+
+          if (photo is Blob){
+            photos.add(photo.bytes);
+          }
+        }
+      }
+
+      return photos;
     } on FirebaseException catch (e) {
       throw ReportException(_messageFor(e.code));
     }

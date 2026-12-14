@@ -42,9 +42,9 @@ class ReportDetailsScreen extends StatefulWidget {
 class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
   late ConditionReport _report = widget.report;
 
-  late final Future<Uint8List?> _photo = widget.report.hasPhoto
-      ? widget.reportRepository.loadPhoto(widget.report.id)
-      : Future.value(null);
+  late final Future<List<Uint8List>> _photos = widget.report.hasPhoto
+      ? widget.reportRepository.loadPhotos(widget.report.id)
+      : Future.value([]);
 
   bool _isExporting = false;
   bool _isDeleting = false;
@@ -54,12 +54,14 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
   Future<void> _export() async {
     setState(() => _isExporting = true);
     try {
+      final photos = await _photos;
+
       Uint8List? photo;
-      try {
-        photo = await _photo;
-      } on ReportException {
-        photo = null;
+      
+      if (photos.isNotEmpty){
+        photo = photos.first;
       }
+      
       await widget.exportPdf(_report, photo: photo);
     } catch (e) {
       if (mounted) {
@@ -189,7 +191,7 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
             ),
             const SizedBox(height: 24),
             if (report.hasPhoto) ...[
-              _PhotoView(photo: _photo),
+              _PhotoView(photos: _photos),
               const SizedBox(height: 24),
             ],
             field('General condition', report.condition),
@@ -217,31 +219,49 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
 }
 
 class _PhotoView extends StatelessWidget {
-  const _PhotoView({required this.photo});
+  const _PhotoView({required this.photos});
 
-  final Future<Uint8List?> photo;
+  final Future<List<Uint8List>> photos;
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<Uint8List?>(
-      future: photo,
+    return FutureBuilder<List<Uint8List>>(
+      future: photos,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
           return const SizedBox(
             height: 250,
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(
+              child: CircularProgressIndicator(),
+            ),
           );
         }
-        final bytes = snapshot.data;
-        if (snapshot.hasError || bytes == null) {
+
+        final images = snapshot.data ?? [];
+
+        if (snapshot.hasError || images.isEmpty) {
           return const Text(
-            "Couldn't load the photo.",
-            style: TextStyle(color: AppColors.mutedText),
+            "Couldn't load photos.",
+            style: TextStyle(
+              color: AppColors.mutedText,
+            ),
           );
         }
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: Image.memory(bytes, height: 250, fit: BoxFit.cover),
+
+        return Column(
+          children: [
+            for (final image in images) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: Image.memory(
+                  image,
+                  height: 250,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ],
         );
       },
     );
