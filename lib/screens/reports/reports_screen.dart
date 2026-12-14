@@ -66,6 +66,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         builder: (_) => ReportDetailsScreen(
           report: report,
           reportRepository: widget.reportRepository,
+          user: widget.user,
         ),
       ),
     );

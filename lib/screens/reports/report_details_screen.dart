@@ -2,11 +2,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../../auth/app_user.dart';
 import '../../reports/condition_report.dart';
 import '../../reports/report_pdf.dart';
 import '../../reports/report_repository.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/primary_button.dart';
+import 'edit_report_screen.dart';
 
 typedef PdfExporter = Future<void> Function(
   ConditionReport report, {
@@ -18,26 +20,36 @@ class ReportDetailsScreen extends StatefulWidget {
     super.key,
     required this.report,
     required this.reportRepository,
+    required this.user,
     this.exportPdf = shareReportPdf,
   });
 
   final ConditionReport report;
   final ReportRepository reportRepository;
+  final AppUser user;
 
   final PdfExporter exportPdf;
 
   static const exportButtonKey = Key('report_details_export');
+  static const editButtonKey = Key('report_details_edit');
+  static const deleteButtonKey = Key('report_details_delete');
+  static const confirmDeleteButtonKey = Key('report_details_confirm_delete');
 
   @override
   State<ReportDetailsScreen> createState() => _ReportDetailsScreenState();
 }
 
 class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
+  late ConditionReport _report = widget.report;
+
   late final Future<Uint8List?> _photo = widget.report.hasPhoto
       ? widget.reportRepository.loadPhoto(widget.report.id)
       : Future.value(null);
 
   bool _isExporting = false;
+  bool _isDeleting = false;
+
+  bool get _isOwner => _report.createdByUid == widget.user.uid;
 
   Future<void> _export() async {
     setState(() => _isExporting = true);
@@ -48,7 +60,7 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
       } on ReportException {
         photo = null;
       }
-      await widget.exportPdf(widget.report, photo: photo);
+      await widget.exportPdf(_report, photo: photo);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -59,9 +71,68 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
     }
   }
 
+  Future<void> _edit() async {
+    final updated = await Navigator.of(context).push<ConditionReport>(
+      MaterialPageRoute<ConditionReport>(
+        builder: (_) => EditReportScreen(
+          report: _report,
+          reportRepository: widget.reportRepository,
+        ),
+      ),
+    );
+    if (updated != null && mounted) {
+      setState(() => _report = updated);
+    }
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete report?'),
+        content: Text(
+          '"${_report.displayTitle}" will be deleted for everyone. '
+          "This can't be undone.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: ReportDetailsScreen.confirmDeleteButtonKey,
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isDeleting = true);
+    try {
+      await widget.reportRepository.deleteReport(_report);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Report deleted.')));
+      Navigator.of(context).pop();
+    } on ReportException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _isDeleting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final report = widget.report;
+    final report = _report;
+    final busy = _isExporting || _isDeleting;
     final textTheme = Theme.of(context).textTheme;
     final labelStyle = textTheme.titleMedium?.copyWith(color: AppColors.orange);
 
@@ -80,7 +151,31 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Condition report')),
+      appBar: AppBar(
+        title: const Text('Condition report'),
+        actions: [
+          if (_isOwner) ...[
+            IconButton(
+              key: ReportDetailsScreen.editButtonKey,
+              tooltip: 'Edit',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: busy ? null : _edit,
+            ),
+            IconButton(
+              key: ReportDetailsScreen.deleteButtonKey,
+              tooltip: 'Delete',
+              icon: _isDeleting
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.delete_outline),
+              onPressed: busy ? null : _delete,
+            ),
+          ],
+        ],
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
@@ -112,7 +207,7 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
               key: ReportDetailsScreen.exportButtonKey,
               label: 'EXPORT PDF',
               isLoading: _isExporting,
-              onPressed: _export,
+              onPressed: _isDeleting ? null : _export,
             ),
           ],
         ),
