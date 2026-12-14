@@ -36,6 +36,30 @@ class ConditionReport {
   String get dateLabel =>
       '${createdAt.month}/${createdAt.day}/${createdAt.year}';
 
+  ConditionReport copyWith({
+    String? artist,
+    String? title,
+    String? medium,
+    String? condition,
+    List<String>? issues,
+    String? notes,
+  }) {
+    return ConditionReport(
+      id: id,
+      artist: artist ?? this.artist,
+      title: title ?? this.title,
+      medium: medium ?? this.medium,
+      condition: condition ?? this.condition,
+      issues: issues ?? this.issues,
+      notes: notes ?? this.notes,
+      createdAt: createdAt,
+      createdByUid: createdByUid,
+      createdByName: createdByName,
+      createdByEmail: createdByEmail,
+      hasPhoto: hasPhoto,
+    );
+  }
+
   Map<String, dynamic> toMap() {
     return {
       'artist': artist,

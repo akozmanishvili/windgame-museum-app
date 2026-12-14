@@ -75,11 +75,43 @@ class FirestoreReportRepository implements ReportRepository {
     }
   }
 
+  @override
+  Future<void> updateReport(ConditionReport report) async {
+    try {
+      await _reports.doc(report.id).update({
+        'artist': report.artist,
+        'title': report.title,
+        'medium': report.medium,
+        'condition': report.condition,
+        'issues': report.issues,
+        'notes': report.notes,
+      });
+    } on FirebaseException catch (e) {
+      throw ReportException(_messageFor(e.code));
+    }
+  }
+
+  @override
+  Future<void> deleteReport(ConditionReport report) async {
+    final batch = _db.batch();
+    batch.delete(_reports.doc(report.id));
+    if (report.hasPhoto) {
+      batch.delete(_photos.doc(report.id));
+    }
+    try {
+      await batch.commit();
+    } on FirebaseException catch (e) {
+      throw ReportException(_messageFor(e.code));
+    }
+  }
+
   static String _messageFor(String code) {
     switch (code) {
       case 'permission-denied':
         return "You don't have permission to do that. "
             '(Are the Firestore rules published?)';
+      case 'not-found':
+        return 'This report no longer exists.';
       case 'unavailable':
         return 'No internet connection. Check your connection and try again.';
       default:
