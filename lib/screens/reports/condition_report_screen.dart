@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 
 import '../../auth/app_user.dart';
@@ -57,6 +59,25 @@ class ConditionReportScreen extends StatefulWidget {
 
   @override
   State<ConditionReportScreen> createState() => _ConditionReportScreenState();
+}
+
+class _RawPhoto {
+  const _RawPhoto(this.rgba, this.width, this.height);
+
+  final Uint8List rgba;
+  final int width;
+  final int height;
+}
+
+Uint8List _encodeJpeg(_RawPhoto photo) {
+  final image = img.Image.fromBytes(
+    width: photo.width,
+    height: photo.height,
+    bytes: photo.rgba.buffer,
+    bytesOffset: photo.rgba.offsetInBytes,
+    numChannels: 4,
+  );
+  return img.encodeJpg(image, quality: 70);
 }
 
 class DrawingLine{
@@ -145,6 +166,8 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
     if (_imageFile == null) return null;
 
     final bytes = await _imageFile!.readAsBytes();
+    if (_lines.isEmpty || _displayImageSize.isEmpty) return bytes;
+
     final codec = await ui.instantiateImageCodec(bytes);
     final frame = await codec.getNextFrame();
     final ui.Image originalImage = frame.image;
@@ -194,10 +217,21 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
     );
 
     final byteData = await annotatedImage.toByteData(
-      format: ui.ImageByteFormat.png,
+      format: ui.ImageByteFormat.rawRgba,
     );
+    if (byteData == null) return null;
 
-    return byteData?.buffer.asUint8List();
+    return compute(
+      _encodeJpeg,
+      _RawPhoto(
+        byteData.buffer.asUint8List(
+          byteData.offsetInBytes,
+          byteData.lengthInBytes,
+        ),
+        annotatedImage.width,
+        annotatedImage.height,
+      ),
+    );
   }
   
   //Pop-up for Mark-up editing
