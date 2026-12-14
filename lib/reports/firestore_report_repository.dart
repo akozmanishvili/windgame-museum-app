@@ -59,7 +59,7 @@ class FirestoreReportRepository implements ReportRepository {
           _photos.doc('${reportDoc.id}_$i'),
           {
             'photo' : Blob(photos[i]),
-            'reportId': reportDoc.id,
+            'reportID': reportDoc.id,
             'index': i,
             'createdByUid': report.createdByUid,
           },
@@ -84,7 +84,7 @@ class FirestoreReportRepository implements ReportRepository {
       for (final doc in snapshot.docs){
         final data = doc.data();
 
-        if (data['reportId'] == reportId){
+        if (data['reportID'] == reportId){
           final photo = data['photo'];
 
           if (photo is Blob){
@@ -118,9 +118,18 @@ class FirestoreReportRepository implements ReportRepository {
   @override
   Future<void> deleteReport(ConditionReport report) async {
     final batch = _db.batch();
+
+    // Delete the report document
     batch.delete(_reports.doc(report.id));
+
     if (report.hasPhoto) {
-      batch.delete(_photos.doc(report.id));
+      final snapshot = await _photos
+          .where('reportID', isEqualTo: report.id)
+          .get();
+
+      for (final doc in snapshot.docs) {
+        batch.delete(doc.reference);
+      }
     }
     try {
       await batch.commit();
