@@ -5,7 +5,7 @@ import 'condition_report.dart';
 abstract class ReportRepository {
   Stream<List<ConditionReport>> watchReports();
 
-  Future<String> saveReport(ConditionReport report, {Uint8List? photo});
+  Future<String> saveReport(ConditionReport report, {List<Uint8List>? photos});
 
   Future<Uint8List?> loadPhoto(String reportId);
 

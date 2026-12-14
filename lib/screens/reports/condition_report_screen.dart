@@ -99,7 +99,7 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
   String? _condition;
   final Set<String> _issues = {};
   bool _isSaving = false;
-  File? _imageFile;
+  List<File> _images = [];
   final ImagePicker _picker = ImagePicker();
 
   @override
@@ -127,7 +127,10 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
 
       if (image != null) {
         setState(() {
-          _imageFile = File(image.path);
+          _images.add(File(image.path),
+        );
+          _allLines.add([]);
+
         });
       }
     } catch (e) {
@@ -157,16 +160,17 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
     );
   }
 
-  List<DrawingLine> _lines = [];
+  List<List<DrawingLine>> _allLines = [];
   Color _selectedColor = AppColors.orange;
   List<Offset> _currentPoints = [];
   Size _displayImageSize = Size.zero;
+  int _selectedImageIndex = 0;
 
   Future<Uint8List?> _buildAnnotatedImage() async {
-    if (_imageFile == null) return null;
+    if (_images.isNotEmpty) return null;
 
-    final bytes = await _imageFile!.readAsBytes();
-    if (_lines.isEmpty || _displayImageSize.isEmpty) return bytes;
+    final bytes = await _images[_selectedImageIndex].readAsBytes();
+    if (_allLines[_selectedImageIndex].isEmpty || _displayImageSize.isEmpty) return bytes;
 
     final codec = await ui.instantiateImageCodec(bytes);
     final frame = await codec.getNextFrame();
@@ -189,7 +193,7 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
     final scaleY = 
     originalImage.height / _displayImageSize.height;
     //Draw Markups
-    for (final line in _lines) {
+    for (final line in _allLines[_selectedImageIndex]) {
       final paint = Paint()
       ..color = line.color
       ..strokeWidth = 6
@@ -235,8 +239,9 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
   }
   
   //Pop-up for Mark-up editing
-  Future<void> _openMarkupEditor() async {
-    if (_imageFile == null) return;
+  Future<void> _openMarkupEditor(int index) async {
+    _selectedImageIndex = index;
+    if (_images.isNotEmpty) return;
 
     await showDialog(
       context: context,
@@ -286,8 +291,8 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
                             icon: const Icon(Icons.undo),
                             onPressed: () {
                               dialogSetState(() {
-                                if (_lines.isNotEmpty) {
-                                  _lines.removeLast();
+                                if (_allLines[_selectedImageIndex].isNotEmpty) {
+                                  _allLines[_selectedImageIndex].removeLast();
                                 }
                               });
                             },
@@ -297,7 +302,7 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
                             icon: const Icon(Icons.clear),
                             onPressed: () {
                               dialogSetState(() {
-                                _lines.clear();
+                                _allLines[_selectedImageIndex].clear();
                               });
                             },
                           ),
@@ -331,7 +336,7 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
 
                               onPanEnd: (_) {
                                 dialogSetState(() {
-                                  _lines.add(
+                                  _allLines[_selectedImageIndex].add(
                                     DrawingLine(
                                       points: List.from(_currentPoints),
                                       color: _selectedColor,
@@ -347,14 +352,14 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
                                 children: [
 
                                   Image.file(
-                                    _imageFile!,
+                                    _images[_selectedImageIndex],
                                     fit: BoxFit.contain,
                                   ),
 
                                   CustomPaint(
                                     painter: DrawingPainter(
                                       [
-                                        ..._lines,
+                                        ..._allLines[_selectedImageIndex],
 
                                         if (_currentPoints.isNotEmpty)
                                           DrawingLine(
@@ -427,7 +432,7 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
         createdByEmail: widget.user.email,
         hasPhoto: photo != null,
       );
-      await widget.reportRepository.saveReport(report, photo: photo);
+      await widget.reportRepository.saveReport(report, photos: photo != null ? [photo] : null);
 
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -524,13 +529,14 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
 
             const SizedBox(height: 16),
 
-            if (_imageFile != null) ...[
+            if (_images.isNotEmpty) ...[
               // Edit Button
+              for (int i = 0; i < _images.length; i++) ...[
                 Stack(
                   alignment: Alignment.center,
                   children: [
                     Image.file(
-                      _imageFile!,
+                      _images[i],
                       height: 180,
                       fit: BoxFit.cover,
                     ),
@@ -548,12 +554,14 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
 
                 OutlinedButton.icon(
                   icon: const Icon(Icons.edit),
-                  label: const Text('EDIT MARKUPS'),
-                  onPressed: _openMarkupEditor,
+                  label: Text('EDIT PHOTO ${i + 1}'),
+                  onPressed: () => _openMarkupEditor(i),
                 ),
-
-              const SizedBox(height: 20),
+              ]
             ],
+
+            const SizedBox(height: 20),
+
 
             // Saves to Firestore
             PrimaryButton(

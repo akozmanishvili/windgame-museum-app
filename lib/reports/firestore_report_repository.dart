@@ -37,23 +37,34 @@ class FirestoreReportRepository implements ReportRepository {
   }
 
   @override
-  Future<String> saveReport(ConditionReport report, {Uint8List? photo}) async {
-    if (photo != null && photo.length > maxPhotoBytes) {
-      throw const ReportException(
-        'The photo is too large to save. Please take it again.',
-      );
+  Future<String> saveReport(ConditionReport report, {List<Uint8List>? photos}) async {
+    if (photos != null) {  
+      for (final photo in photos){  
+        if (photo != null && photo.length > maxPhotoBytes) {
+          throw const ReportException(
+            'The photo is too large to save. Please take it again.',
+          );
+        }
+      }
     }
 
     final reportDoc = _reports.doc();
     final data = report.toMap();
-    data['hasPhoto'] = photo != null;
+    data['hasPhoto'] = photos != null;
     final batch = _db.batch();
     batch.set(reportDoc, data);
-    if (photo != null) {
-      batch.set(_photos.doc(reportDoc.id), {
-        'photo': Blob(photo),
-        'createdByUid': report.createdByUid,
-      });
+    if (photos != null) {
+      for (int i = 0; i < photos.length; i++){
+        batch.set(
+          _photos.doc('${reportDoc.id}_$i'),
+          {
+            'photo' : Blob(photos[i]),
+            'reportID': reportDoc.id,
+            'index': i,
+            'createdByUid': report.createdByUid,
+          },
+        );
+      }  
     }
 
     try {
