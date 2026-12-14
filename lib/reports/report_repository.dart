@@ -8,6 +8,10 @@ abstract class ReportRepository {
   Future<String> saveReport(ConditionReport report, {Uint8List? photo});
 
   Future<Uint8List?> loadPhoto(String reportId);
+
+  Future<void> updateReport(ConditionReport report);
+
+  Future<void> deleteReport(ConditionReport report);
 }
 
 class ReportException implements Exception {
