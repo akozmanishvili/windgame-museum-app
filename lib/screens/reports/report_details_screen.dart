@@ -12,7 +12,7 @@ import 'edit_report_screen.dart';
 
 typedef PdfExporter = Future<void> Function(
   ConditionReport report, {
-  Uint8List? photo,
+  List<Uint8List>? photos,
 });
 
 class ReportDetailsScreen extends StatefulWidget {
@@ -56,13 +56,7 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
     try {
       final photos = await _photos;
 
-      Uint8List? photo;
-      
-      if (photos.isNotEmpty){
-        photo = photos.first;
-      }
-      
-      await widget.exportPdf(_report, photo: photo);
+      await widget.exportPdf(_report, photos: photos);
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)

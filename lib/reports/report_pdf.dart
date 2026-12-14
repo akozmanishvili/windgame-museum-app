@@ -8,7 +8,7 @@ import 'package:share_plus/share_plus.dart';
 
 import 'condition_report.dart';
 
-Future<Uint8List> buildReportPdf(ConditionReport report, {Uint8List? photo}) {
+Future<Uint8List> buildReportPdf(ConditionReport report, {List<Uint8List>? photos}) {
   final doc = pw.Document();
   String orDash(String s) => s.trim().isEmpty ? '-' : s.trim();
   final bold = pw.TextStyle(fontWeight: pw.FontWeight.bold);
@@ -41,11 +41,23 @@ Future<Uint8List> buildReportPdf(ConditionReport report, {Uint8List? photo}) {
         pw.SizedBox(height: 12),
         pw.Text('Notes:', style: bold),
         pw.Text(orDash(report.notes)),
-        if (photo != null) ...[
+        if (photos != null && photos.isNotEmpty) ...[
           pw.SizedBox(height: 16),
-          pw.Text('Photo:', style: bold),
-          pw.SizedBox(height: 8),
-          pw.Image(pw.MemoryImage(photo), height: 300, fit: pw.BoxFit.contain),
+          pw.Text('Photos:', style: bold),
+
+          ...photos.map(
+            (photo) => pw.Column(
+              children: [
+                pw.SizedBox(height: 8),
+                pw.Image(
+                  pw.MemoryImage(photo),
+                  height: 300,
+                  fit: pw.BoxFit.contain,
+                ),
+                pw.SizedBox(height: 12),
+              ],
+            ),
+          ),
         ],
       ],
     ),
@@ -65,8 +77,8 @@ String reportFileName(ConditionReport report) {
   return 'condition_report_${safeTitle}_$date.pdf';
 }
 
-Future<void> shareReportPdf(ConditionReport report, {Uint8List? photo}) async {
-  final bytes = await buildReportPdf(report, photo: photo);
+Future<void> shareReportPdf(ConditionReport report, {List<Uint8List>? photos}) async {
+  final bytes = await buildReportPdf(report, photos: photos);
 
   final dir = await getTemporaryDirectory();
   final file = File('${dir.path}/${reportFileName(report)}');
