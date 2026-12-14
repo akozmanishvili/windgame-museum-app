@@ -103,6 +103,7 @@ class FirestoreReportRepository implements ReportRepository {
   Future<void> updateReport(ConditionReport report) async {
     try {
       await _reports.doc(report.id).update({
+        'objectNumber': report.objectNumber,
         'artist': report.artist,
         'title': report.title,
         'medium': report.medium,

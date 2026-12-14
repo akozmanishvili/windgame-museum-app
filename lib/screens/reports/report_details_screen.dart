@@ -189,6 +189,7 @@ class _ReportDetailsScreenState extends State<ReportDetailsScreen> {
               const SizedBox(height: 24),
             ],
             field('General condition', report.condition),
+            field('Object number', report.objectNumberLabel),
             field('Artist', report.artist),
             field('Medium', report.medium),
             field(

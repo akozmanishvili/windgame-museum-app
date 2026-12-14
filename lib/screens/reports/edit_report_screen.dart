@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../reports/condition_report.dart';
 import '../../reports/report_repository.dart';
@@ -23,6 +24,9 @@ class EditReportScreen extends StatefulWidget {
 }
 
 class _EditReportScreenState extends State<EditReportScreen> {
+  late final _objectNumberController = TextEditingController(
+    text: widget.report.objectNumber?.toString() ?? '',
+  );
   late final _artistController = TextEditingController(
     text: widget.report.artist,
   );
@@ -45,6 +49,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
 
   @override
   void dispose() {
+    _objectNumberController.dispose();
     _artistController.dispose();
     _titleController.dispose();
     _mediumController.dispose();
@@ -53,6 +58,13 @@ class _EditReportScreenState extends State<EditReportScreen> {
   }
 
   Future<void> _save() async {
+    final objectNumber = int.tryParse(_objectNumberController.text.trim());
+      if (objectNumber == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter the object number.')),
+        );
+        return;
+      }
     final condition = _condition;
     if (condition == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -62,6 +74,7 @@ class _EditReportScreenState extends State<EditReportScreen> {
     }
 
     final updated = widget.report.copyWith(
+      objectNumber: objectNumber,
       artist: _artistController.text.trim(),
       title: _titleController.text.trim(),
       medium: _mediumController.text.trim(),
@@ -103,6 +116,18 @@ class _EditReportScreenState extends State<EditReportScreen> {
             Text(
               'Date: ${widget.report.dateLabel}',
               style: textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _objectNumberController,
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(12),
+              ],
+              decoration: const InputDecoration(
+                labelText: 'Object number (required*)',
+              ),
             ),
             const SizedBox(height: 16),
             TextField(

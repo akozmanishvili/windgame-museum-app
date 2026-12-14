@@ -4,6 +4,7 @@ class ConditionReport {
     required this.artist,
     required this.title,
     required this.medium,
+    this.objectNumber,
     required this.condition,
     required this.issues,
     required this.notes,
@@ -15,6 +16,7 @@ class ConditionReport {
   });
 
   final String id;
+  final int? objectNumber;
   final String artist;
   final String title;
   final String medium;
@@ -32,11 +34,13 @@ class ConditionReport {
   final bool hasPhoto;
 
   String get displayTitle => title.trim().isEmpty ? 'Untitled' : title.trim();
+  String get objectNumberLabel => objectNumber?.toString() ?? '';
 
   String get dateLabel =>
       '${createdAt.month}/${createdAt.day}/${createdAt.year}';
 
   ConditionReport copyWith({
+    int? objectNumber,
     String? artist,
     String? title,
     String? medium,
@@ -46,6 +50,7 @@ class ConditionReport {
   }) {
     return ConditionReport(
       id: id,
+      objectNumber: objectNumber ?? this.objectNumber,
       artist: artist ?? this.artist,
       title: title ?? this.title,
       medium: medium ?? this.medium,
@@ -62,6 +67,7 @@ class ConditionReport {
 
   Map<String, dynamic> toMap() {
     return {
+      'objectNumber': objectNumber,
       'artist': artist,
       'title': title,
       'medium': medium,
@@ -79,6 +85,7 @@ class ConditionReport {
   factory ConditionReport.fromMap(String id, Map<String, dynamic> map) {
     return ConditionReport(
       id: id,
+      objectNumber: (map['objectNumber'] as num?)?.toInt(),
       artist: map['artist'] as String? ?? '',
       title: map['title'] as String? ?? '',
       medium: map['medium'] as String? ?? '',

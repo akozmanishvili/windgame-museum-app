@@ -27,6 +27,7 @@ Future<Uint8List> buildReportPdf(ConditionReport report, {List<Uint8List>? photo
         pw.Text(
           'Examiner: ${orDash(report.createdByName)} (${report.createdByEmail})',
         ),
+        pw.Text('Object number: ${report.objectNumber ?? '-'}'),
         pw.Text('Artist: ${orDash(report.artist)}'),
         pw.Text('Title: ${orDash(report.title)}'),
         pw.Text('Medium: ${orDash(report.medium)}'),

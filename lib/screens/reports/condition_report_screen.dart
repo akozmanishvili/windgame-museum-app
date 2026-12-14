@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
+import 'package:flutter/services.dart';
 
 import '../../auth/app_user.dart';
 import '../../reports/condition_report.dart';
@@ -93,6 +94,7 @@ class DrawingLine{
 class _ConditionReportScreenState extends State<ConditionReportScreen> {
   late final _artistController = TextEditingController(text: widget.artist);
   late final _titleController = TextEditingController(text: widget.title);
+  final _objectNumberController = TextEditingController();
   final _mediumController = TextEditingController();
   final _notesController = TextEditingController();
 
@@ -106,6 +108,7 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
   void dispose() {
     _artistController.dispose();
     _titleController.dispose();
+    _objectNumberController.dispose();
     _mediumController.dispose();
     _notesController.dispose();
     super.dispose();
@@ -412,6 +415,13 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
   }
 
   Future<void> _saveReport() async {
+    final objectNumber = int.tryParse(_objectNumberController.text.trim());
+    if (objectNumber == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter the object number.')),
+      );
+      return;
+    }
     if (_condition == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please choose a general condition.')),
@@ -436,6 +446,7 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
       return;*/
 
       final report = ConditionReport(
+        objectNumber: objectNumber,
         artist: _artistController.text.trim(),
         title: _titleController.text.trim(),
         medium: _mediumController.text.trim(),
@@ -477,6 +488,18 @@ class _ConditionReportScreenState extends State<ConditionReportScreen> {
           children: [
             Text('Date: $_today', style: textTheme.bodyMedium),
             const SizedBox(height: 16),
+            TextField(
+            controller: _objectNumberController,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(12),
+            ],
+            decoration: const InputDecoration(
+              labelText: 'Object number (required*)',
+            ),
+          ),
+          const SizedBox(height: 16),
             TextField(
               controller: _artistController,
               decoration: const InputDecoration(labelText: 'Artist'),

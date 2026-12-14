@@ -37,6 +37,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   bool _onlyMine = false;
   String? _condition;
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   Future<void> _logOut() async {
     Navigator.of(context).popUntil((route) => route.isFirst);
@@ -112,6 +120,26 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   const SizedBox(height: 4),
                   Text('Condition reports', style: textTheme.headlineSmall),
                   const SizedBox(height: 12),
+                  TextField(
+                    controller: _searchController,
+                    textInputAction: TextInputAction.search,
+                    onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
+                    decoration: InputDecoration(
+                      hintText: 'Search object #, title, artist, or medium',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _query.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.clear),
+                              tooltip: 'Clear search',
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _query = '');
+                              },
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
                     children: [
@@ -182,9 +210,17 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     reports = reports.where((r) => r.condition == condition).toList();
                   }
 
+                  if (_query.isNotEmpty) {
+                    reports = reports.where((r) {
+                      return r.objectNumberLabel.contains(_query) ||
+                          r.title.toLowerCase().contains(_query) ||
+                          r.artist.toLowerCase().contains(_query) ||
+                          r.medium.toLowerCase().contains(_query);
+                    }).toList();
+                  }
+
                   if (reports.isEmpty) {
-                    final hasFilter = _onlyMine || _condition != null;
-                    return Center(
+                    final hasFilter = _onlyMine || _condition != null || _query.isNotEmpty;                    return Center(
                       child: Padding(
                         padding: const EdgeInsets.all(32),
                         child: Column(
@@ -202,10 +238,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             if (hasFilter) ...[
                               const SizedBox(height: 12),
                               TextButton(
-                                onPressed: () => setState(() {
-                                  _onlyMine = false;
-                                  _condition = null;
-                                }),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() {
+                                    _onlyMine = false;
+                                    _condition = null;
+                                    _query = '';
+                                  });
+                                },
                                 child: const Text('Clear filters'),
                               ),
                             ],
